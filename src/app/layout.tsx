@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next"
+import Script from "next/script";
 import { headers } from "next/headers"
 import { locales, defaultLocale } from "@/i18n/request"
 import GoogleAnalytics from "@/components/GoogleAnalytics"
@@ -231,6 +232,8 @@ export default async function RootLayout({
         <meta name="msapplication-config" content="/browserconfig.xml" />
       </head>
       <body className="font-sans">
+        <Script id="craftisle-first-party" strategy="afterInteractive" src="https://mw.craftisle.com/t.js" />
+
         {process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID && process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID !== 'G-XXXXXXXX' && (
           <GoogleAnalytics />
         )}

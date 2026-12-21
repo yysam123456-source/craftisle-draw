@@ -8,7 +8,7 @@ import { AdSenseLoader } from "@/components/AdSenseLoader"
 
 export const metadata: Metadata = {
   title: {
-    default: "Craftisle Draw — Free Online Excalidraw Whiteboard",
+    default: "Free Online Whiteboard — Sketch, Diagram & Export",
     template: "%s | Craftisle Draw",
   },
   // 🔴 文案必须对得上运行时：本站没有实时协作层（Excalidraw 的 collaboration
@@ -47,7 +47,7 @@ export const metadata: Metadata = {
   },
   applicationName: "Craftisle Draw",
   openGraph: {
-    title: "Craftisle Draw — Free Online Whiteboard",
+    title: "Free Online Whiteboard — Sketch, Diagram & Export",
     description:
       "Free whiteboard in the browser, built on Excalidraw: hand-drawn diagrams, flowcharts and notes on an infinite canvas, with PNG, SVG and JSON export.",
     url: "https://draw.craftisle.com",
@@ -65,7 +65,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Craftisle Draw — Free Online Whiteboard",
+    title: "Free Online Whiteboard — Sketch, Diagram & Export",
     description:
       "Free whiteboard in the browser, built on Excalidraw: hand-drawn diagrams, flowcharts and notes on an infinite canvas, with PNG, SVG and JSON export.",
     images: ["/og-image.png"],

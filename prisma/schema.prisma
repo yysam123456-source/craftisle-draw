@@ -1,5 +1,8 @@
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  // Cloudflare Workers 无法加载 Prisma 原生查询引擎（library engine），
+  // 通过 driverAdapters 走 Neon serverless 驱动（见 src/lib/db.ts）
+  previewFeatures = ["driverAdapters"]
 }
 
 datasource db {

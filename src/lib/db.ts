@@ -66,7 +66,9 @@ const identity = (value: string) => value
 
 /** 构造一个保留 PG 原始文本语义的 neon 查询函数，供 PrismaNeonHTTP 使用。 */
 function createNeonClient(connectionString: string) {
-  const raw = neon(connectionString)
+  // neon() 的返回类型 NeonQueryFunction 未在 d.ts 里暴露 .query，
+  // 但运行时带参数查询必须走它（直接函数调用只支持 tagged template）。
+  const raw = neon(connectionString) as any
 
   return (query: string, params: any[], options: any) =>
     raw.query(query, params, {

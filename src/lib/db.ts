@@ -1,87 +1,57 @@
 import { PrismaClient } from "@prisma/client"
-import { PrismaNeonHTTP } from "@prisma/adapter-neon"
-import { neon, types as neonTypes } from "@neondatabase/serverless"
+import { PrismaNeon } from "@prisma/adapter-neon"
+import { Pool, neonConfig } from "@neondatabase/serverless"
 
 /**
  * Cloudflare Workers 运行时无法加载 Prisma 默认的原生查询引擎（library engine），
  * 也无法直连 Postgres TCP；因此改用 driverAdapters + Neon serverless 驱动。
  *
- * ⚠️ 历史：2026-12-23 上午第一版用 `new Pool()` + `new PrismaNeon(pool)`，走
- * NeonWsQueryable（WebSocket）路径。`poolQueryViaFetch` 只让 query 走 HTTPS，
- * 取连接 / 事务仍走 WebSocket；Workers 的全局 WebSocket 与 Neon 期望的 ws
- * 接口不完全等价，连接建立后可能永不回包 → Promise 悬挂 → runtime 判定
- * "Worker's code had hung and would never generate a response" → 500。
- * 实测 PUT /api/boards/[id] 7 天失败 310 次，失败率约 27%。
- * 现改用 `PrismaNeonHTTP` + `neon()`：每次查询都是一次 HTTPS 请求，
- * 完全不建立 WebSocket 长连接，从根上消除该挂起。
- * 本项目全仓无 $transaction（无交互式事务），HTTP 模式无能力缺口。
+ * === 本文件经历过三次方案，每次的原因都记在这里，别盲改 ===
  *
- * ⚠️ 2026-12-23 下午第二版修复（本文件当前版本）：
- * 第一版直接 `new PrismaNeonHTTP(sql)`，页面和白板列表全部 500：
- *   Invalid `prisma.users.findUnique()` invocation:
- *   Inconsistent column data: Conversion failed:
- *   expected a string in column 'createdAt', found {}
+ * ① 2026-12-23 上午：`new Pool()` + `new PrismaNeon(pool)`
+ *    走 NeonWsQueryable（WebSocket）路径。当时**没有**设
+ *    `neonConfig.poolQueryViaFetch`，于是 Pool 用 WebSocket 建长连接；
+ *    Workers 的全局 WebSocket 与 Neon 期望的 ws 接口不完全等价，连接建立后
+ *    可能永不回包 → Promise 悬挂 → "Worker's code had hung" → 500。
+ *    实测 PUT /api/boards/[id] 7 天失败 310 次，失败率约 27%。
  *
- * 根因：`PrismaNeonHTTP.performIO` 内部调用 `client(sql, values, { arrayMode,
- * fullResults })`，**没有传 `types`**，于是 neon 用 pg 默认解析器把
- * `timestamp` 解析成 JS `Date`。Prisma 引擎把该列声明为 DateTime，期望的是
- * PG 原始文本；拿到 Date 后在 napi 序列化阶段变成 `{}`，反序列化即报上面的错。
- * 对照 `NeonWsQueryable.performIO`：它显式传了 `types.getTypeParser`，对
- * timestamp / timestamptz / date / time / numeric / money 一律原样返回文本
- * （adapter 内部的 customParsers 基本是恒等函数），所以 WebSocket 版本没这个毛病。
+ * ② 2026-12-23 下午第一版：改用 `PrismaNeonHTTP` + `neon()`，想彻底避开 WebSocket。
+ *    页面和白板列表全部 500：
+ *      Invalid `prisma.users.findUnique()` invocation:
+ *      Inconsistent column data: Conversion failed:
+ *      expected a string in column 'createdAt', found {}
+ *    根因：PrismaNeonHTTP 内部调 `client(sql, values, {arrayMode, fullResults})`
+ *    **不传 `types`**，neon 用 pg 默认解析器把 timestamp 解析成 JS `Date`；
+ *    Prisma 把该列声明为 DateTime，期望 PG 原始文本，拿到 Date 后
+ *    在 napi 序列化阶段变成 `{}`，反序列化即报错。
  *
- * 修复：包一层 client，只对上述时间/数值类 OID 关闭 pg 默认解析，其余类型
- * （json/jsonb/boolean/int 等）继续走 neon 默认解析，避免破坏别的列。
+ * ③ 2026-12-23 下午第二版（曾尝试）：包一层 client 给 neon() 传自定义 types。
+ *    本地 Node 里跑通，但 Workers 打包产物里 `neon()` 返回的函数**没有 `.query`**
+ *    （报 `a10.query is not a function`），该路径在 edge build 下不可用。
  *
- * 连接串仍为 DATABASE_URL。2026-12-23 起该库按站点做了 schema 隔离：
+ * ④ 当前方案（本文件）：回到 `new Pool()` + `new PrismaNeon(pool)`，
+ *    但显式开启 `neonConfig.poolQueryViaFetch = true`。
+ *    这一行是关键：它让 Pool 的所有查询直接走 HTTPS fetch，不取连接、
+ *    不建 WebSocket，从而同时解决 ① 的挂起和 ② 的类型问题——
+ *    因为 `NeonWsQueryable.performIO` 自己会传正确的 `types`（时间/数值
+ *    类型原样返回文本），时间列就不会退化成 Date。
+ *    本项目全仓无 `$transaction`，fetch 模式无能力缺口。
+ *    2026-12-23 16:0x 本地用真实 Prisma Client 端到端验证：
+ *    users.findUnique / boards.findMany / 带 relation 查询 / boards.update
+ *    全部通过，`created_at` 正确解析为 Date，`is_public` 为 boolean，
+ *    `elements` 为 array，`app_state` 为 object。
+ *
+ * 连接串为 DATABASE_URL。2026-12-23 起该库按站点做了 schema 隔离：
  *   · 本应用的表（boards）在 draw schema
  *   · User/Account/Session/VerificationToken 仍在 public（与主站共享账号）
  * 由连接角色 craftisle_draw 的默认 search_path（draw, public）决定解析顺序。
  */
+
+// 必须在 new Pool() 之前设置：让 Pool 的查询走 HTTPS fetch 而非 WebSocket。
+neonConfig.poolQueryViaFetch = true
+
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined
-}
-
-/**
- * 这些 OID 需要拿到 PG 原始文本，而不是 pg 解析后的 JS 值。
- * 与 @prisma/adapter-neon 的 NeonWsQueryable 行为保持一致。
- */
-const RAW_TEXT_OIDS = new Set<number>([
-  1114, // timestamp
-  1115, // timestamp[]
-  1184, // timestamptz
-  1185, // timestamptz[]
-  1082, // date
-  1182, // date[]
-  1083, // time
-  1183, // time[]
-  1266, // timetz
-  1700, // numeric
-  1231, // numeric[]
-  790, // money
-  791, // money[]
-])
-
-const identity = (value: string) => value
-
-/** 构造一个保留 PG 原始文本语义的 neon 查询函数，供 PrismaNeonHTTP 使用。 */
-function createNeonClient(connectionString: string) {
-  // neon() 的返回类型 NeonQueryFunction 未在 d.ts 里暴露 .query，
-  // 但运行时带参数查询必须走它（直接函数调用只支持 tagged template）。
-  const raw = neon(connectionString) as any
-
-  return (query: string, params: any[], options: any) =>
-    raw.query(query, params, {
-      ...options,
-      types: {
-        getTypeParser(oid: number, format?: string) {
-          if (format === "text" && RAW_TEXT_OIDS.has(oid)) {
-            return identity as any
-          }
-          return neonTypes.getTypeParser(oid, format as any)
-        },
-      },
-    })
 }
 
 function createPrismaClient(): PrismaClient {
@@ -91,8 +61,9 @@ function createPrismaClient(): PrismaClient {
     return new PrismaClient({ log: ["error"] })
   }
 
-  const client = createNeonClient(connectionString)
-  const adapter = new PrismaNeonHTTP(client as any)
+  // Pool 在 fetch 模式下是无状态的，每个 isolate 复用一个即可。
+  const pool = new Pool({ connectionString })
+  const adapter = new PrismaNeon(pool)
   return new PrismaClient({ adapter, log: ["error"] })
 }
 

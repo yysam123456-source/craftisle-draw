@@ -210,7 +210,8 @@ export default async function RootLayout({
   return (
     <html lang={lang}>
       <head>
-        {/* Monetag site verification */}
+        {/* Monetag site verification（仅站点校验标记，不加载脚本；广告开关走中心配置） */}
+        <meta name="monetag" content="95c89403a193eef38bbc05e97d7c067c" />
         {/*
           JSON-LD must be an inline server-rendered script tag.
           Previously this used next/script strategy="beforeInteractive", which

@@ -7,6 +7,9 @@ export async function generateMetadata({ params }: { params: { locale: string } 
   return {
     title: t('title'),
     description: t('description'),
+    alternates: {
+      canonical: `https://draw.craftisle.com/${params.locale}/privacy`,
+    },
   }
 }
 
@@ -67,6 +70,21 @@ export default function PrivacyPage() {
           <p>
             We use cookies to maintain your session and remember your preferences. You can control cookies through your browser settings.
           </p>
+          <p>
+            Advertising cookies may be set by Google AdSense, our advertising partner, to show relevant ads.
+            Third-party vendors, including Google, use cookies to serve ads based on your prior visits to this
+            website and other websites. Google&apos;s use of advertising cookies enables it and its partners to
+            serve ads to you based on your visit to this site and/or other sites on the internet. You can opt out
+            of personalized advertising at{' '}
+            <a href="https://www.google.com/settings/ads" className="text-blue-600 hover:underline" target="_blank" rel="noopener noreferrer">Google Ads Settings</a>{' '}
+            or{' '}
+            <a href="https://www.aboutads.info/choices/" className="text-blue-600 hover:underline" target="_blank" rel="noopener noreferrer">www.aboutads.info</a>.
+            Google&apos;s privacy policy: <a href="https://policies.google.com/privacy" className="text-blue-600 hover:underline" target="_blank" rel="noopener noreferrer">https://policies.google.com/privacy</a>.
+          </p>
+          <p>
+            For visitors in the EEA, the UK and Switzerland, a Google-certified consent message asks for consent
+            before Google AdSense sets advertising cookies.
+          </p>
         </section>
 
         <section>
@@ -78,6 +96,7 @@ export default function PrivacyPage() {
             <li><strong>Google OAuth:</strong> For authentication (if you choose to sign in)</li>
             <li><strong>Vercel:</strong> For hosting and deployment</li>
             <li><strong>Prisma/PostgreSQL:</strong> For data storage</li>
+            <li><strong>Google AdSense:</strong> For advertising (see section 5)</li>
           </ul>
         </section>
 

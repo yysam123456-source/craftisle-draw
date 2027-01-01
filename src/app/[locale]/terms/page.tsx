@@ -7,6 +7,9 @@ export async function generateMetadata({ params }: { params: { locale: string } 
   return {
     title: t('title'),
     description: t('description'),
+    alternates: {
+      canonical: `https://draw.craftisle.com/${params.locale}/terms`,
+    },
   }
 }
 

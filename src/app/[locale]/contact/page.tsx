@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { locales } from "@/i18n/request"
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params
@@ -7,6 +8,10 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
     description: "Contact Craftisle Draw — bug reports, feature requests and privacy requests.",
     alternates: {
       canonical: `https://draw.craftisle.com/${locale}/contact`,
+      languages: {
+        ...Object.fromEntries(locales.map((l) => [l, `https://draw.craftisle.com/${l}/contact`])),
+        "x-default": `https://draw.craftisle.com/en/contact`,
+      },
     },
   }
 }

@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { locales } from "@/i18n/request"
 import { getTranslations } from "next-intl/server"
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
@@ -10,6 +11,10 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
     description: t('description'),
     alternates: {
       canonical: `https://draw.craftisle.com/${locale}/privacy`,
+      languages: {
+        ...Object.fromEntries(locales.map((l) => [l, `https://draw.craftisle.com/${l}/privacy`])),
+        "x-default": `https://draw.craftisle.com/en/privacy`,
+      },
     },
   }
 }

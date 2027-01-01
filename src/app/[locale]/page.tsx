@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import LocaleIntro from "@/components/LocaleIntro";
 import { Suspense } from "react";
 import { getTranslations } from "next-intl/server";
 import BoardList from "@/components/BoardList";
@@ -150,6 +151,9 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
           <a href="https://craftisle.com" className="text-blue-600 hover:underline" rel="noopener noreferrer" target="_blank">{t('learnMore')}</a>.
         </p>
       </header>
+
+      {/* 2027-01-01：非英文首页补本地化正文（英文走页面尾部长文） */}
+      {locale !== 'en' && <LocaleIntro locale={locale} />}
       
       {session?.user ? (
         <Suspense fallback={<div className="text-center py-12">Loading...</div>}>
@@ -210,13 +214,14 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
       <section className="mt-16 pt-16 border-t border-gray-200" aria-labelledby="faq-heading">
         <h2 id="faq-heading" className="text-2xl font-bold text-gray-900 mb-8">{t('faqTitle')}</h2>
         <div className="space-y-6">
+          {/* 2027-01-01：原来用 <details> 折叠，正文只算标题行——15 个非英文 locale 首页
+              在审计里只有 20 词（薄页）。FAQ 16 种语言都已有译文，改为直接展开可见，
+              每个 locale 首页因此多出 5 组本地化问答（≈100 词），en 另有下方长文。 */}
           {faqs.map((faq, index) => (
-            <details key={index} className="p-4 bg-gray-50 rounded-lg" name="faq">
-              <summary className="text-lg font-semibold text-gray-900 cursor-pointer">
-                {faq.question}
-              </summary>
+            <div key={index} className="p-4 bg-gray-50 rounded-lg">
+              <h3 className="text-lg font-semibold text-gray-900">{faq.question}</h3>
               <p className="mt-2 text-gray-600">{faq.answer}</p>
-            </details>
+            </div>
           ))}
         </div>
       </section>

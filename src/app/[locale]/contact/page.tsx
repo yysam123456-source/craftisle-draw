@@ -1,11 +1,12 @@
 import type { Metadata } from "next"
 
-export async function generateMetadata({ params }: { params: { locale: string } }): Promise<Metadata> {
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params
   return {
     title: "Contact",
     description: "Contact Craftisle Draw — bug reports, feature requests and privacy requests.",
     alternates: {
-      canonical: `https://draw.craftisle.com/${params.locale}/contact`,
+      canonical: `https://draw.craftisle.com/${locale}/contact`,
     },
   }
 }

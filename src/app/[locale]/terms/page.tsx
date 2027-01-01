@@ -1,14 +1,15 @@
 import type { Metadata } from "next"
 import { getTranslations } from "next-intl/server"
 
-export async function generateMetadata({ params }: { params: { locale: string } }): Promise<Metadata> {
-  const t = await getTranslations({ locale: params.locale, namespace: 'terms' })
-  
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params
+  const t = await getTranslations({ locale, namespace: 'terms' })
+
   return {
     title: t('title'),
     description: t('description'),
     alternates: {
-      canonical: `https://draw.craftisle.com/${params.locale}/terms`,
+      canonical: `https://draw.craftisle.com/${locale}/terms`,
     },
   }
 }
